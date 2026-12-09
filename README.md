@@ -76,7 +76,7 @@ Lengths are logical pixels (points).
 | `RoundMaximized` | true | Keep rounding maximized windows (macOS does) |
 | `ShadowMaximized` | true | Draw shadows on maximized windows |
 | `ShadowStrength` | 1.0 | Multiplies every shadow layer's opacity |
-| `ExcludeClasses` | `plasmashell,krunner` | Window classes (substring match) that are never rounded |
+| `RoundLayerShell` | false | Also round layer-shell windows with their own scope (launchers, overlays). Off: only a window rule turns them on |
 | `OutlineWidth` | 0.5 | Dark edge line width |
 | `OutlineColor` | `0,0,0,190` | Dark edge line colour |
 | `HighlightWidth` | 1 | Light inner rim width |
@@ -92,6 +92,52 @@ Lengths are logical pixels (points).
 
 Apply changes with
 `qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect liquidroundedcorners`.
+
+## Window rules
+
+Rules choose which windows get rounded corners and which get shadows. Edit them in the
+settings page's **Window rules** tab: **Detect…** lets you click a window to fill in its class.
+Rules are checked from the top and the first match decides; windows no rule matches get both.
+
+The default rules leave these windows to KWin (no corners, no shadow from this effect):
+
+| Rule | Matches | Why |
+|---|---|---|
+| Beacon search | class contains `beacon` | A search pill in a large transparent window |
+| Scouter | class is `org.kde.scouter` | Draws its own corners and shadow |
+| Liquid Settings | class is `org.kde.liquidsettings` | Draws its own corners and shadow |
+| Plasma shell | class contains `plasmashell` | Shell UI |
+| KRunner | class contains `krunner` | Launcher |
+| Yakuake | class contains `yakuake` | Drop-down terminal flush with the screen edge |
+| Albert, Ulauncher | class is `albert` / `ulauncher` | Launchers that draw their own shape |
+| Conky | class contains `conky` | Desktop overlay |
+| Xwayland Video Bridge | class contains `xwaylandvideobridge` | Invisible helper window, would get a shadow around nothing |
+| Steam games (off) | class matches `^steam_app_` | Turn on to keep windowed games square |
+| Picture-in-Picture (off) | title is `Picture-in-Picture` | Turn on to keep browser video popouts square |
+
+A rule can also give a window only the shadow (it keeps its decoration's own corners), only
+the corners, or its own corner radius. In kwinrc they're stored as:
+
+```ini
+[Effect-liquidroundedcorners]
+RuleCount=1
+
+[Effect-liquidroundedcorners][Rule 1]
+Name=Beacon search
+Property=class      # class or title
+Mode=contains       # contains, exact or regex (all case-insensitive)
+Pattern=beacon
+Corners=false
+Shadow=false
+CornerRadius=-1     # -1 = the global CornerRadius
+Enabled=true
+```
+
+The class is KWin's `resourceName resourceClass` (e.g. `konsole org.kde.konsole`); `exact`
+accepts either half. Until `RuleCount` is written, the defaults above apply, plus a rule for
+each class in the older `ExcludeClasses` key.
+
+Popups, menus, tooltips, panels, the desktop and the lock screen are never touched, whatever the rules.
 
 ## Known limitations
 

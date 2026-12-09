@@ -214,7 +214,8 @@ void RoundedCornersEffect::reconfigure(ReconfigureFlags)
     m_squircle = std::clamp(cfg.readEntry("Squircle", 3.0), 2.0, 10.0);
     m_roundMaximized = cfg.readEntry("RoundMaximized", true);
     m_shadowMaximized = cfg.readEntry("ShadowMaximized", true);
-    m_excludeClasses = cfg.readEntry("ExcludeClasses", QStringList{QStringLiteral("plasmashell"), QStringLiteral("krunner")});
+    m_rules = LiquidCorners::readRules(cfg);
+    m_roundLayerShell = cfg.readEntry("RoundLayerShell", false);
 
     m_outlineWidth = std::max(0.0, cfg.readEntry("OutlineWidth", 0.5));
     m_outlineColor = readColor(cfg, "OutlineColor", QColor(0, 0, 0, 190));
@@ -240,24 +241,36 @@ void RoundedCornersEffect::reconfigure(ReconfigureFlags)
     effects->addRepaintFull();
 }
 
-bool RoundedCornersEffect::matches(EffectWindow *w) const
+std::optional<RoundedCornersEffect::WindowStyle> RoundedCornersEffect::styleFor(EffectWindow *w) const
 {
     if (w->isDeleted() || !w->windowItem() || !w->window()) {
-        return false;
+        return std::nullopt;
     }
     if (!(w->isNormalWindow() || w->isDialog() || w->isUtility())) {
-        return false;
+        return std::nullopt;
     }
     if (w->isDesktop() || w->isDock() || w->isPopupWindow() || w->isOutline() || w->isLockScreen() || w->isInputMethod()) {
-        return false;
+        return std::nullopt;
     }
+
+    // First matching rule wins. A rule that turns both off leaves the window to KWin.
     const QString windowClass = w->windowClass();
-    for (const QString &excluded : m_excludeClasses) {
-        if (!excluded.isEmpty() && windowClass.contains(excluded, Qt::CaseInsensitive)) {
-            return false;
+    const QString title = w->caption();
+    for (const LiquidCorners::WindowRule &rule : m_rules) {
+        if (rule.matches(windowClass, title)) {
+            if (!rule.corners && !rule.shadow) {
+                return std::nullopt;
+            }
+            return WindowStyle{.corners = rule.corners, .shadow = rule.shadow, .radius = rule.cornerRadius};
         }
     }
-    return true;
+
+    // Layer-shell surfaces with their own scope (launchers like Beacon, overlays) report as
+    // normal windows but are shell UI that draws its own shape.
+    if (!m_roundLayerShell && w->window()->inherits("KWin::LayerShellV1Window")) {
+        return std::nullopt;
+    }
+    return WindowStyle{};
 }
 
 bool RoundedCornersEffect::isRoundedNow(EffectWindow *w) const
@@ -271,14 +284,14 @@ bool RoundedCornersEffect::isRoundedNow(EffectWindow *w) const
     return true;
 }
 
-qreal RoundedCornersEffect::cornerRadius(EffectWindow *, qreal width, qreal height) const
+qreal RoundedCornersEffect::cornerRadius(qreal nominal, qreal width, qreal height) const
 {
     // CornerRadius is the radius you'd give Apple's continuous corners (cornerCurve =
     // .continuous). Such a corner starts ~1.5x further along the edge than a circle of the same
     // radius but bulges about as far at 45 degrees. So size the superellipse so its 45 degree
     // point matches a circle of 1.07 r; for the default exponent 3 that's an extent of ~1.52 r.
     const qreal inset45 = 1.0 - std::pow(2.0, -1.0 / m_squircle);
-    const qreal extent = m_cornerRadius * (0.29289 * 1.07) / inset45;
+    const qreal extent = nominal * (0.29289 * 1.07) / inset45;
     return std::min({extent, width * 0.5, height * 0.5});
 }
 
@@ -287,19 +300,29 @@ void RoundedCornersEffect::updateWindow(EffectWindow *w)
     if (w->isDeleted()) {
         return; // keep closing windows as they were, for close animations
     }
-    if (matches(w)) {
-        if (m_windows.contains(w)) {
-            return;
+    if (const std::optional<WindowStyle> style = styleFor(w)) {
+        auto [it, inserted] = m_windows.try_emplace(w);
+        WindowData &data = it->second;
+        const bool changed = inserted || data.corners != style->corners || data.shadow != style->shadow || data.radius != style->radius;
+        data.corners = style->corners;
+        data.shadow = style->shadow;
+        data.radius = style->radius;
+        if (inserted) {
+            data.activeProgress = effects->activeWindow() == w ? 1.0 : 0.0;
+            data.shadowBounds = std::make_unique<Item>(w->windowItem());
+            data.shadowBounds->setZ(-2'000'000);
+            hideNativeShadow(w);
         }
-        WindowData &data = m_windows[w];
-        data.activeProgress = effects->activeWindow() == w ? 1.0 : 0.0;
-        data.shadowBounds = std::make_unique<Item>(w->windowItem());
-        data.shadowBounds->setZ(-2'000'000);
-        overrideRadius(w, data);
-        hideNativeShadow(w);
-        updateShadowBounds(w, data);
-        w->addRepaintFull();
-        qCDebug(LIQUIDCORNERS) << "Rounding" << w->caption() << w->windowClass();
+        if (data.corners) {
+            overrideRadius(w, data);
+        } else {
+            restoreRadius(w, data);
+        }
+        if (changed) {
+            updateShadowBounds(w, data);
+            w->addRepaintFull();
+            qCDebug(LIQUIDCORNERS) << "Styling" << w->caption() << w->windowClass() << "corners" << data.corners << "shadow" << data.shadow;
+        }
     } else if (auto it = m_windows.find(w); it != m_windows.end()) {
         effects->makeOpenGLContextCurrent();
         untrack(w, it->second);
@@ -310,12 +333,7 @@ void RoundedCornersEffect::updateWindow(EffectWindow *w)
 
 void RoundedCornersEffect::untrack(EffectWindow *w, WindowData &data)
 {
-    if (Window *window = w->window()) {
-        if (data.overridingRadius) {
-            data.overridingRadius = false;
-            window->setBorderRadius(data.savedRadius);
-        }
-    }
+    restoreRadius(w, data);
     if (WindowItem *item = w->windowItem()) {
         if (ShadowItem *shadow = item->shadowItem()) {
             shadow->setVisible(true);
@@ -340,6 +358,17 @@ void RoundedCornersEffect::overrideRadius(EffectWindow *w, WindowData &data)
     data.savedRadius = radius;
     data.overridingRadius = true;
     window->setBorderRadius(BorderRadius());
+}
+
+void RoundedCornersEffect::restoreRadius(EffectWindow *w, WindowData &data)
+{
+    if (!data.overridingRadius) {
+        return;
+    }
+    data.overridingRadius = false;
+    if (Window *window = w->window()) {
+        window->setBorderRadius(data.savedRadius);
+    }
 }
 
 void RoundedCornersEffect::hideNativeShadow(EffectWindow *w)
@@ -383,6 +412,10 @@ void RoundedCornersEffect::updateShadowBounds(EffectWindow *w, WindowData &data)
     // Cover both the active and inactive shadow, so activation never needs a geometry change.
     const RectF frame(0, 0, w->width(), w->height());
     RectF bounds = frame;
+    if (!data.shadow) {
+        data.shadowBounds->setGeometry(bounds);
+        return;
+    }
     bounds |= shadowExtent(frame, m_activeShadow);
     bounds |= shadowExtent(frame, m_inactiveShadow);
     bounds |= shadowExtent(frame, m_contactShadow);
@@ -404,7 +437,7 @@ void RoundedCornersEffect::slotWindowAdded(EffectWindow *w)
     });
     if (Window *window = w->window()) {
         connect(window, &Window::borderRadiusChanged, this, [this, w]() {
-            if (auto it = m_windows.find(w); it != m_windows.end()) {
+            if (auto it = m_windows.find(w); it != m_windows.end() && it->second.corners) {
                 overrideRadius(w, it->second);
             }
         });
@@ -414,6 +447,10 @@ void RoundedCornersEffect::slotWindowAdded(EffectWindow *w)
             }
         });
         connect(window, &Window::windowClassChanged, this, [this, w]() {
+            updateWindow(w);
+        });
+        // Title rules can start or stop matching as the title changes.
+        connect(window, &Window::captionChanged, this, [this, w]() {
             updateWindow(w);
         });
     }
@@ -488,7 +525,7 @@ void RoundedCornersEffect::prePaintWindow(RenderView *view, EffectWindow *w, Win
         return;
     }
     hideNativeShadow(w); // KWin recreates the shadow item whenever the shadow changes
-    if (isRoundedNow(w)) {
+    if (it->second.corners && isRoundedNow(w)) {
         // The corners show whatever is below, so the window can't occlude what's under it.
         data.setTranslucent();
     }
@@ -521,8 +558,11 @@ bool RoundedCornersEffect::drawWindow(const RenderTarget &renderTarget, const Re
     return paintRounded(renderTarget, viewport, w, it->second, mask, deviceRegion, data);
 }
 
-void RoundedCornersEffect::paintShadow(const RenderViewport &viewport, EffectWindow *w, WindowData &info, const RectF &shape, qreal radius, qreal opacity, const Region &deviceRegion, const Rect &origin, const QPoint &deviceOrigin)
+void RoundedCornersEffect::paintShadow(const RenderViewport &viewport, EffectWindow *w, WindowData &info, const RectF &shape, qreal radius, qreal exponent, qreal opacity, const Region &deviceRegion, const Rect &origin, const QPoint &deviceOrigin)
 {
+    if (!info.shadow) {
+        return;
+    }
     if (!m_shadowMaximized && w->window() && w->window()->maximizeMode() == MaximizeFull) {
         return;
     }
@@ -581,7 +621,7 @@ void RoundedCornersEffect::paintShadow(const RenderViewport &viewport, EffectWin
     m_shadowShader->setUniform(m_sh.mvp, projection);
     m_shadowShader->setUniform(m_sh.box, boxUniform(toLocal(shape)));
     m_shadowShader->setUniform(m_sh.radius, float(radius * scale));
-    m_shadowShader->setUniform(m_sh.squircle, float(m_squircle));
+    m_shadowShader->setUniform(m_sh.squircle, float(exponent));
     m_shadowShader->setUniform(m_sh.keyBox, boxUniform(toLocal(layerShape(key))));
     m_shadowShader->setUniform(m_sh.keyRadius, cornerOf(key));
     m_shadowShader->setUniform(m_sh.keySigma, sigma(key));
@@ -617,7 +657,15 @@ bool RoundedCornersEffect::paintRounded(const RenderTarget &renderTarget, const 
     if (shape.isEmpty()) {
         return true;
     }
-    const qreal radius = cornerRadius(w, shape.width(), shape.height());
+    // Rounded: our squircle. Shadow only: follow the window's own (circular) corners.
+    qreal radius = 0;
+    qreal exponent = 2;
+    if (info.corners) {
+        radius = cornerRadius(info.radius >= 0 ? info.radius : m_cornerRadius, shape.width(), shape.height());
+        exponent = m_squircle;
+    } else if (Window *window = w->window()) {
+        radius = std::min({window->borderRadius().topLeft(), shape.width() * 0.5, shape.height() * 0.5});
+    }
 
     // Logical rect of the offscreen copy, and the same rect in the projection's scaled space.
     const Rect logicalRect = shape.roundedOut();
@@ -629,7 +677,10 @@ bool RoundedCornersEffect::paintRounded(const RenderTarget &renderTarget, const 
     }
 
     // 1. Shadow, under everything, outside the window shape.
-    paintShadow(viewport, w, info, shape, radius, opacity, deviceRegion, scaledRect, deviceRect.topLeft());
+    paintShadow(viewport, w, info, shape, radius, exponent, opacity, deviceRegion, scaledRect, deviceRect.topLeft());
+    if (!info.corners) {
+        return effects->drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+    }
 
     // Parts of the window that need painting this frame, device pixels relative to scaledRect.
     const QList<RectF> pieces = clipToRegion({RectF(QPointF(0, 0), QSizeF(textureSize))}, deviceRegion, deviceRect.topLeft());

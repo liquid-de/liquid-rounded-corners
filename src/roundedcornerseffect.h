@@ -4,12 +4,14 @@
 #include "effect/effect.h"
 #include "opengl/glutils.h"
 #include "scene/borderradius.h"
+#include "windowrules.h"
 
 #include <QColor>
 #include <QStringList>
 
 #include <chrono>
 #include <memory>
+#include <optional>
 #include <unordered_map>
 
 namespace KWin
@@ -64,11 +66,21 @@ private:
         BorderRadius savedRadius; // the decoration's own (circular) corner radius, restored on unload
         bool overridingRadius = false;
         bool deformed = false; // a deform effect (magic lamp, wobbly) is drawing this window
+        bool corners = true; // round it (otherwise only the shadow is ours)
+        bool shadow = true; // draw our shadow (KWin's own is hidden either way)
+        qreal radius = -1; // per-window nominal radius from a rule, < 0 = global
         qreal activeProgress = 0; // 0 = inactive shadow, 1 = active shadow
         std::chrono::steady_clock::time_point lastTick;
     };
 
-    bool matches(EffectWindow *w) const;
+    struct WindowStyle
+    {
+        bool corners = true;
+        bool shadow = true;
+        qreal radius = -1;
+    };
+    // What this window should get, or nothing if the effect should leave it alone.
+    std::optional<WindowStyle> styleFor(EffectWindow *w) const;
     void updateWindow(EffectWindow *w);
     void untrack(EffectWindow *w, WindowData &data);
     void slotWindowAdded(EffectWindow *w);
@@ -76,14 +88,15 @@ private:
     void slotViewRemoved(RenderView *view);
     void slotWindowActivated(EffectWindow *w);
     void overrideRadius(EffectWindow *w, WindowData &data);
+    void restoreRadius(EffectWindow *w, WindowData &data);
     void hideNativeShadow(EffectWindow *w);
     void updateShadowBounds(EffectWindow *w, WindowData &data);
     bool isRoundedNow(EffectWindow *w) const;
-    qreal cornerRadius(EffectWindow *w, qreal width, qreal height) const;
+    qreal cornerRadius(qreal nominal, qreal width, qreal height) const;
     ShadowLayer keyShadow(const WindowData &data) const;
     RectF shadowExtent(const RectF &shape, const ShadowLayer &layer) const;
 
-    void paintShadow(const RenderViewport &viewport, EffectWindow *w, WindowData &data, const RectF &shape, qreal radius, qreal opacity, const Region &deviceRegion, const Rect &origin, const QPoint &deviceOrigin);
+    void paintShadow(const RenderViewport &viewport, EffectWindow *w, WindowData &data, const RectF &shape, qreal radius, qreal exponent, qreal opacity, const Region &deviceRegion, const Rect &origin, const QPoint &deviceOrigin);
     bool paintRounded(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, WindowData &data, int mask, const Region &deviceRegion, WindowPaintData &paintData);
 
     std::unique_ptr<GLShader> m_windowShader;
@@ -120,7 +133,8 @@ private:
     qreal m_squircle = 3;
     bool m_roundMaximized = true;
     bool m_shadowMaximized = false;
-    QStringList m_excludeClasses;
+    QList<LiquidCorners::WindowRule> m_rules;
+    bool m_roundLayerShell = false; // launchers/overlays (layer-shell surfaces) unless a rule says so
     qreal m_outlineWidth = 0.5;
     QColor m_outlineColor = QColor(0, 0, 0, 190);
     qreal m_highlightWidth = 1.0;

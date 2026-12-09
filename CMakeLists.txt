@@ -38,6 +38,7 @@ install(TARGETS liquidroundedcorners DESTINATION ${KDE_INSTALL_PLUGINDIR}/kwin/e
 
 # Settings page (System Settings > Desktop Effects > Liquid Rounded Corners > Configure).
 add_library(kwin_liquidroundedcorners_config MODULE src/config/roundedcorners_config.cpp)
+target_include_directories(kwin_liquidroundedcorners_config PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(kwin_liquidroundedcorners_config PRIVATE KF6::KCMUtils KF6::ConfigCore KF6::CoreAddons Qt6::Widgets Qt6::DBus)
 set_target_properties(kwin_liquidroundedcorners_config PROPERTIES
     PREFIX ""
