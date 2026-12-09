@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Category": "Appearance",
+        "Name": "Liquid Rounded Corners",
+        "Description": "macOS-style squircle window corners, edge outline and custom window shadows",
+        "EnabledByDefault": true,
+        "License": "GPL"
+    },
+    "X-KDE-ConfigModule": "kwin_liquidroundedcorners_config"
+}

@@ -1,0 +1,9 @@
+[Plugins]
+liquidroundedcornersEnabled=true
+blurEnabled=true
+kwin4_effect_shapecornersEnabled=false
+liquidglassEnabled=false
+
+[Effect-liquidroundedcorners]
+CornerRadius=26
+Squircle=3

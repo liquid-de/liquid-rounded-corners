@@ -1,0 +1,11 @@
+<!DOCTYPE RCC><RCC version="1.0">
+<qresource prefix="/effects/liquidroundedcorners/">
+  <file>shaders/quad.vert</file>
+  <file>shaders/window.frag</file>
+  <file>shaders/shadow.frag</file>
+</qresource>
+<!-- KWin resolves shader #include "x" as :/opengl/x -->
+<qresource prefix="/opengl/">
+  <file alias="liquidroundedcorners_shape.glsl">shaders/shape.glsl</file>
+</qresource>
+</RCC>

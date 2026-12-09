@@ -1,0 +1,16 @@
+[General]
+Description=GlassTest
+Blur=true
+Opacity=0.45
+
+[Background]
+Color=24,26,36
+
+[BackgroundIntense]
+Color=24,26,36
+
+[Foreground]
+Color=235,235,240
+
+[ForegroundIntense]
+Color=255,255,255
