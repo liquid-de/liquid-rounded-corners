@@ -135,11 +135,11 @@ private:
     bool m_shadowMaximized = false;
     QList<LiquidCorners::WindowRule> m_rules;
     bool m_roundLayerShell = false; // launchers/overlays (layer-shell surfaces) unless a rule says so
-    qreal m_outlineWidth = 0.5;
-    QColor m_outlineColor = QColor(0, 0, 0, 190);
+    qreal m_outlineWidth = 1.0;
+    QColor m_outlineColor = QColor(0, 0, 0);
     qreal m_highlightWidth = 1.0;
-    QColor m_highlightColor = QColor(255, 255, 255, 56);
-    QColor m_inactiveHighlightColor = QColor(255, 255, 255, 38);
+    QColor m_highlightColor = QColor(0x70, 0x70, 0x70);
+    QColor m_inactiveHighlightColor = QColor(0x70, 0x70, 0x70);
     ShadowLayer m_activeShadow;
     ShadowLayer m_inactiveShadow;
     ShadowLayer m_contactShadow;

@@ -217,11 +217,11 @@ void RoundedCornersEffect::reconfigure(ReconfigureFlags)
     m_rules = LiquidCorners::readRules(cfg);
     m_roundLayerShell = cfg.readEntry("RoundLayerShell", false);
 
-    m_outlineWidth = std::max(0.0, cfg.readEntry("OutlineWidth", 0.5));
-    m_outlineColor = readColor(cfg, "OutlineColor", QColor(0, 0, 0, 190));
+    m_outlineWidth = std::max(0.0, cfg.readEntry("OutlineWidth", 1.0));
+    m_outlineColor = readColor(cfg, "OutlineColor", QColor(0, 0, 0));
     m_highlightWidth = std::max(0.0, cfg.readEntry("HighlightWidth", 1.0));
-    m_highlightColor = readColor(cfg, "HighlightColor", QColor(255, 255, 255, 56));
-    m_inactiveHighlightColor = readColor(cfg, "InactiveHighlightColor", QColor(255, 255, 255, 38));
+    m_highlightColor = readColor(cfg, "HighlightColor", QColor(0x70, 0x70, 0x70));
+    m_inactiveHighlightColor = readColor(cfg, "InactiveHighlightColor", QColor(0x70, 0x70, 0x70));
 
     // Defaults measured from a macOS (Tahoe) window: a large shadow pushed down, lighter
     // when the window is inactive, plus a tight contact shadow that defines the edge.

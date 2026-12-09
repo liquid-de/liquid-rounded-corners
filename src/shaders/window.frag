@@ -1,8 +1,9 @@
 #version 140
 
 // Composites the offscreen copy of a window (backdrop + blur + window, all already
-// blended) back onto the screen through a squircle mask, adding the macOS edge:
-// a thin dark outline at the very edge and a faint light rim just inside it.
+// blended) back onto the screen through a squircle mask, adding a two-line edge:
+// an outline at the very edge (default 1px black) and an inner line just inside it
+// (default 1px #707070).
 
 #include "liquidroundedcorners_shape.glsl"
 #include "colormanagement.glsl"

@@ -77,11 +77,11 @@ Lengths are logical pixels (points).
 | `ShadowMaximized` | true | Draw shadows on maximized windows |
 | `ShadowStrength` | 1.0 | Multiplies every shadow layer's opacity |
 | `RoundLayerShell` | false | Also round layer-shell windows with their own scope (launchers, overlays). Off: only a window rule turns them on |
-| `OutlineWidth` | 0.5 | Dark edge line width |
-| `OutlineColor` | `0,0,0,190` | Dark edge line colour |
-| `HighlightWidth` | 1 | Light inner rim width |
-| `HighlightColor` | `255,255,255,56` | Light inner rim, active window |
-| `InactiveHighlightColor` | `255,255,255,38` | Light inner rim, inactive windows |
+| `OutlineWidth` | 1 | Outer edge line width |
+| `OutlineColor` | `0,0,0` | Outer edge line colour (black) |
+| `HighlightWidth` | 1 | Inner edge line width, just inside the outer line |
+| `HighlightColor` | `112,112,112` | Inner edge line, active window (#707070) |
+| `InactiveHighlightColor` | `112,112,112` | Inner edge line, inactive windows (#707070) |
 | `ActiveShadowOffsetX/Y` | 0 / 22 | Active window shadow offset |
 | `ActiveShadowBlur` | 70 | CSS-style blur radius (sigma = blur / 2) |
 | `ActiveShadowSpread` | 4 | Grows the shadow shape |
