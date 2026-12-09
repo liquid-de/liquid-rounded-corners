@@ -104,8 +104,6 @@ The default rules leave these windows to KWin (no corners, no shadow from this e
 | Rule | Matches | Why |
 |---|---|---|
 | Beacon search | class contains `beacon` | A search pill in a large transparent window |
-| Scouter | class is `org.kde.scouter` | Draws its own corners and shadow |
-| Liquid Settings | class is `org.kde.liquidsettings` | Draws its own corners and shadow |
 | Plasma shell | class contains `plasmashell` | Shell UI |
 | KRunner | class contains `krunner` | Launcher |
 | Yakuake | class contains `yakuake` | Drop-down terminal flush with the screen edge |

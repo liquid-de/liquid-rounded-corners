@@ -145,8 +145,6 @@ inline QList<WindowRule> defaultRules()
     return {
         // LiquidDE
         excludeRule(QStringLiteral("Beacon search"), QStringLiteral("beacon")),
-        excludeRule(QStringLiteral("Scouter (draws its own corners and shadow)"), QStringLiteral("org.kde.scouter"), Mode::Exact),
-        excludeRule(QStringLiteral("Liquid Settings (draws its own corners and shadow)"), QStringLiteral("org.kde.liquidsettings"), Mode::Exact),
         // Plasma
         excludeRule(QStringLiteral("Plasma shell"), QStringLiteral("plasmashell")),
         excludeRule(QStringLiteral("KRunner"), QStringLiteral("krunner")),
