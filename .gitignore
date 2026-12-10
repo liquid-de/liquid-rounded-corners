@@ -1,3 +1,4 @@
 build/
 test/cfg-home/
 test/data-home/
+build.log
