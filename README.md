@@ -90,6 +90,13 @@ Lengths are logical pixels (points).
 | `ContactShadowOffsetX/Y`, `…Blur`, `…Spread`, `…Color` | 0 / 1, 4, 0, `0,0,0,60` | Tight shadow right at the edge |
 | `ActivateDuration` | 200 | Active/inactive shadow crossfade, ms |
 
+The edge is the same in light and dark mode. The inner line only ever lightens the window
+(each channel becomes the lighter of the window and `HighlightColor`): on dark windows it is
+a lighter rim inside the black outline, and on light windows, which are already lighter,
+only the 1px black outline shows. The window shape is snapped to whole device
+pixels, so the outline and inner line stay crisp (one pixel each at the default widths) even
+when KWin places a window at a fractional position.
+
 Apply changes with
 `qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect liquidroundedcorners`.
 

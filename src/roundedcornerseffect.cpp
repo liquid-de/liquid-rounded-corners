@@ -69,6 +69,19 @@ static QVector4D boxUniform(const RectF &r)
     return QVector4D(r.x() + r.width() * 0.5, r.y() + r.height() * 0.5, r.width() * 0.5, r.height() * 0.5);
 }
 
+// Moves each edge of a logical rect to the nearest device-pixel boundary. KWin 6 places
+// windows at fractional positions (e.g. centred with an odd size difference); without this
+// the 1px outline and inner line straddle two pixels and smear to grey, which on light
+// windows leaves no black edge at all.
+static RectF snapToDevice(const RectF &r, qreal scale)
+{
+    const qreal left = std::round(r.left() * scale) / scale;
+    const qreal top = std::round(r.top() * scale) / scale;
+    const qreal right = std::round(r.right() * scale) / scale;
+    const qreal bottom = std::round(r.bottom() * scale) / scale;
+    return RectF(QPointF(left, top), QPointF(right, bottom));
+}
+
 static QColor readColor(const KConfigGroup &cfg, const char *key, const QColor &fallback)
 {
     return cfg.readEntry(key, fallback);
@@ -651,9 +664,11 @@ bool RoundedCornersEffect::paintRounded(const RenderTarget &renderTarget, const 
 
     const qreal scale = viewport.scale();
     const RectF frame = w->frameGeometry();
-    // The window's on-screen shape, following the same transform the blur effect assumes.
-    const RectF shape(frame.x() + data.xTranslation(), frame.y() + data.yTranslation(),
-                      frame.width() * data.xScale(), frame.height() * data.yScale());
+    // The window's on-screen shape, following the same transform the blur effect assumes,
+    // snapped to device pixels so the 1px edge lines stay crisp (see snapToDevice).
+    const RectF shape = snapToDevice(RectF(frame.x() + data.xTranslation(), frame.y() + data.yTranslation(),
+                                           frame.width() * data.xScale(), frame.height() * data.yScale()),
+                                     scale);
     if (shape.isEmpty()) {
         return true;
     }

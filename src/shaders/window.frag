@@ -3,7 +3,8 @@
 // Composites the offscreen copy of a window (backdrop + blur + window, all already
 // blended) back onto the screen through a squircle mask, adding a two-line edge:
 // an outline at the very edge (default 1px black) and an inner line just inside it
-// (default 1px #707070).
+// (default 1px #707070, lighten-only: a lighter rim, never a dark band). The effect snaps the box to device pixels, so with whole-pixel
+// widths each line covers exactly one pixel row/column in light and dark windows alike.
 
 #include "liquidroundedcorners_shape.glsl"
 #include "colormanagement.glsl"
@@ -40,7 +41,12 @@ void main(void)
 
     float h = band(d, outlineWidth, outlineWidth + highlightWidth) * highlightColor.a;
     if (h > 0.0) {
-        c = toTarget(vec4(highlightColor.rgb, h)) + c * (1.0 - h);
+        // Lighten only: the inner line never darkens the window. On dark windows it shows
+        // as the highlight colour, a lighter rim inside the black outline; on light windows
+        // the content is already lighter, so only the 1px black outline shows, not a 2px
+        // dark band.
+        vec3 lit = max(c.rgb, toTarget(vec4(highlightColor.rgb, 1.0)).rgb * c.a);
+        c.rgb = mix(c.rgb, lit, h);
     }
     float o = band(d, 0.0, outlineWidth) * outlineColor.a;
     if (o > 0.0) {
