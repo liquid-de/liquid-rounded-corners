@@ -193,6 +193,16 @@ RoundedCornersEffect::RoundedCornersEffect()
 
     reconfigure(ReconfigureAll);
 
+    // Follow light/dark colour scheme switches (System Settings and plasma-apply-colorscheme
+    // write kdeglobals with change notification).
+    m_globalsWatcher = KConfigWatcher::create(KSharedConfig::openConfig(QStringLiteral("kdeglobals")));
+    connect(m_globalsWatcher.data(), &KConfigWatcher::configChanged, this, [this](const KConfigGroup &group) {
+        if (group.name() == QLatin1String("Colors:Window") || group.name() == QLatin1String("General")) {
+            updateColorScheme();
+        }
+    });
+    updateColorScheme();
+
     connect(effects, &EffectsHandler::windowAdded, this, &RoundedCornersEffect::slotWindowAdded);
     connect(effects, &EffectsHandler::windowDeleted, this, &RoundedCornersEffect::slotWindowDeleted);
     connect(effects, &EffectsHandler::viewRemoved, this, &RoundedCornersEffect::slotViewRemoved);
@@ -219,6 +229,20 @@ bool RoundedCornersEffect::supported()
     return effects->isOpenGLCompositing();
 }
 
+void RoundedCornersEffect::updateColorScheme()
+{
+    KSharedConfig::Ptr globals = KSharedConfig::openConfig(QStringLiteral("kdeglobals"));
+    globals->reparseConfiguration();
+    const QColor window = globals->group(QStringLiteral("Colors:Window")).readEntry("BackgroundNormal", QColor(239, 240, 241));
+    const bool light = window.lightnessF() >= 0.5;
+    if (light != m_lightScheme || !m_schemeKnown) {
+        qCInfo(LIQUIDCORNERS) << "Colour scheme is" << (light ? "light" : "dark") << "- window outline" << (light ? m_lightOutlineColor : m_outlineColor);
+        m_schemeKnown = true;
+        m_lightScheme = light;
+        effects->addRepaintFull();
+    }
+}
+
 void RoundedCornersEffect::reconfigure(ReconfigureFlags)
 {
     const KConfigGroup cfg = effects->config()->group(QStringLiteral("Effect-liquidroundedcorners"));
@@ -232,6 +256,7 @@ void RoundedCornersEffect::reconfigure(ReconfigureFlags)
 
     m_outlineWidth = std::max(0.0, cfg.readEntry("OutlineWidth", 1.0));
     m_outlineColor = readColor(cfg, "OutlineColor", QColor(0, 0, 0));
+    m_lightOutlineColor = readColor(cfg, "LightOutlineColor", QColor(0, 0, 0, 62));
     m_highlightWidth = std::max(0.0, cfg.readEntry("HighlightWidth", 1.0));
     m_highlightColor = readColor(cfg, "HighlightColor", QColor(0x70, 0x70, 0x70));
     m_inactiveHighlightColor = readColor(cfg, "InactiveHighlightColor", QColor(0x70, 0x70, 0x70));
@@ -763,7 +788,7 @@ bool RoundedCornersEffect::paintRounded(const RenderTarget &renderTarget, const 
     m_windowShader->setUniform(m_win.radius, float(radius * scale));
     m_windowShader->setUniform(m_win.squircle, float(m_squircle));
     m_windowShader->setUniform(m_win.outlineWidth, float(m_outlineWidth * scale));
-    m_windowShader->setUniform(m_win.outlineColor, straight(m_outlineColor, opacity));
+    m_windowShader->setUniform(m_win.outlineColor, straight(m_lightScheme ? m_lightOutlineColor : m_outlineColor, opacity));
     m_windowShader->setUniform(m_win.highlightWidth, float(m_highlightWidth * scale));
     m_windowShader->setUniform(m_win.highlightColor, straight(highlight, opacity));
     m_windowShader->setColorspaceUniforms(ColorDescription::sRGB, renderTarget.colorDescription(), RenderingIntent::Perceptual);

@@ -6,6 +6,8 @@
 #include "scene/borderradius.h"
 #include "windowrules.h"
 
+#include <KConfigWatcher>
+
 #include <QColor>
 #include <QStringList>
 
@@ -136,7 +138,8 @@ private:
     QList<LiquidCorners::WindowRule> m_rules;
     bool m_roundLayerShell = false; // launchers/overlays (layer-shell surfaces) unless a rule says so
     qreal m_outlineWidth = 1.0;
-    QColor m_outlineColor = QColor(0, 0, 0);
+    QColor m_outlineColor = QColor(0, 0, 0); // dark colour scheme
+    QColor m_lightOutlineColor = QColor(0, 0, 0, 62); // light colour scheme: a faint grey hairline
     qreal m_highlightWidth = 1.0;
     QColor m_highlightColor = QColor(0x70, 0x70, 0x70);
     QColor m_inactiveHighlightColor = QColor(0x70, 0x70, 0x70);
@@ -145,6 +148,12 @@ private:
     ShadowLayer m_contactShadow;
     qreal m_shadowStrength = 1.0; // multiplies every shadow layer's alpha
     std::chrono::milliseconds m_activateDuration{200};
+
+    // Whether the global colour scheme (kdeglobals) is light; picks the outline colour.
+    void updateColorScheme();
+    KConfigWatcher::Ptr m_globalsWatcher;
+    bool m_lightScheme = false;
+    bool m_schemeKnown = false;
 
     RenderView *m_currentView = nullptr;
     std::unordered_map<EffectWindow *, WindowData> m_windows;

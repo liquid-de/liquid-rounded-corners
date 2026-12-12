@@ -8,7 +8,8 @@ A KWin 6.8 (Plasma Wayland) effect that gives windows macOS-style edges:
   not circles. The default is the macOS 26 Tahoe window radius (26).
 - **Everything clipped to the same curve.** Blur, background contrast, liquid glass and client-side
   decorations all end exactly at the window's corner. No square blur poking out of a round window.
-- **macOS edge.** A thin dark outline on the very edge, with a faint light rim just inside it.
+- **macOS edge.** A thin outline on the very edge (black in a dark colour scheme, a faint grey
+  hairline in a light one), with a faint light rim just inside it.
 - **Custom shadows.** A large, soft shadow pushed downwards (lighter when the window is inactive,
   crossfading on focus change), plus a tight contact shadow. KWin's native window shadows
   (decoration or client) are switched off for rounded windows.
@@ -78,7 +79,8 @@ Lengths are logical pixels (points).
 | `ShadowStrength` | 1.0 | Multiplies every shadow layer's opacity |
 | `RoundLayerShell` | false | Also round layer-shell windows with their own scope (launchers, overlays). Off: only a window rule turns them on |
 | `OutlineWidth` | 1 | Outer edge line width |
-| `OutlineColor` | `0,0,0` | Outer edge line colour (black) |
+| `OutlineColor` | `0,0,0` | Outer edge line colour with a dark colour scheme (black) |
+| `LightOutlineColor` | `0,0,0,62` | Outer edge line colour with a light colour scheme (black at 24%, a soft grey hairline) |
 | `HighlightWidth` | 1 | Inner edge line width, just inside the outer line |
 | `HighlightColor` | `112,112,112` | Inner edge line, active window (#707070) |
 | `InactiveHighlightColor` | `112,112,112` | Inner edge line, inactive windows (#707070) |
@@ -90,10 +92,11 @@ Lengths are logical pixels (points).
 | `ContactShadowOffsetX/Y`, `…Blur`, `…Spread`, `…Color` | 0 / 1, 4, 0, `0,0,0,60` | Tight shadow right at the edge |
 | `ActivateDuration` | 200 | Active/inactive shadow crossfade, ms |
 
-The edge is the same in light and dark mode. The inner line only ever lightens the window
-(each channel becomes the lighter of the window and `HighlightColor`): on dark windows it is
-a lighter rim inside the black outline, and on light windows, which are already lighter,
-only the 1px black outline shows. The window shape is snapped to whole device
+The outline follows the global colour scheme, like macOS: `OutlineColor` when the scheme's
+window background is dark, `LightOutlineColor` when it is light, switching as soon as the
+colour scheme changes. The inner line only ever lightens the window (each channel becomes the
+lighter of the window and `HighlightColor`): on dark windows it is a lighter rim inside the
+outline, and on light windows, which are already lighter, only the 1px outline shows. The window shape is snapped to whole device
 pixels, so the outline and inner line stay crisp (one pixel each at the default widths) even
 when KWin places a window at a fractional position.
 
